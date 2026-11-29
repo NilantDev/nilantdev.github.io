@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Поиск книги | Вавиленская библиотека</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="js/task/fantlab.js"></script>
+    <script src="component/header.js"></script>
+    <link rel="stylesheet" href="css/book.css">
+</head>
+
+<body>
+    <div id="app" v-cloak>
+        <header-component></header-component>
+        <main class="lookup">
+            <div class="page-heading">
+                <p class="eyebrow">Вавиленская библиотека / Каталог</p>
+                <h1>Поиск книги</h1>
+            </div>
+
+            <form class="lookup-form" @submit.prevent="search">
+                <label for="work-id">ID произведения на Фантлабе</label>
+                <div class="search-controls">
+                    <input id="work-id" v-model.trim="workId" type="text" inputmode="numeric"
+                        autocomplete="off" placeholder="Например, 11483" :aria-invalid="invalidId ? 'true' : 'false'"
+                        aria-describedby="search-message">
+                    <button type="submit">Найти</button>
+                </div>
+            </form>
+
+            <p id="search-message" class="message" :class="{ error: error }" role="status" aria-live="polite">
+                {{ error || (loading ? 'Загрузка книги...' : '') }}
+            </p>
+
+            <article v-if="work" class="book-details">
+                <div class="book-summary">
+                    <div class="cover-area">
+                        <button type="button" class="cover-button" :disabled="covers.length < 2" @click="nextCover"
+                            :aria-label="covers.length > 1 ? 'Следующая обложка, ' + (coverIndex + 1) + ' из ' + covers.length : 'Обложка книги'">
+                            <img v-if="coverUrl && !coverFailed" :key="coverUrl" :src="coverUrl" :alt="'Обложка: ' + work.work_name"
+                                @error="coverFailed = true">
+                            <span v-else class="cover-placeholder">Обложка<br>отсутствует</span>
+                        </button>
+                        <p v-if="covers.length > 1" class="cover-count">{{ coverIndex + 1 }} / {{ covers.length }}</p>
+                    </div>
+                    <div class="book-heading">
+                        <p class="eyebrow">Произведение № {{ work.work_id || searchedId }}</p>
+                        <h2>{{ work.work_name }}</h2>
+                        <p v-if="authors" class="author">{{ authors }}</p>
+                        <dl class="book-facts">
+                            <div v-if="work.work_year"><dt>Год</dt><dd>{{ work.work_year }}</dd></div>
+                            <div v-if="work.work_type"><dt>Форма</dt><dd>{{ work.work_type }}</dd></div>
+                        </dl>
+                        <a :href="'https://fantlab.ru/work' + searchedId" target="_blank" rel="noopener noreferrer">На Фантлабе ↗</a>
+                        <div class="copy-actions">
+                            <button type="button" @click="copyData" :disabled="similarsLoading || copying">Скопировать данные</button>
+                            <p v-if="copyMessage" class="copy-message" :class="{ error: copyError }" role="status">{{ copyMessage }}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <section v-if="classifications.length" class="details-section">
+                    <h3>Классификация</h3>
+                    <dl class="classification">
+                        <div v-for="group in classifications" :key="group.label">
+                            <dt>{{ group.label }}</dt><dd>{{ group.values }}</dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <section v-if="films.length" class="details-section">
+                    <h3>Экранизации</h3>
+                    <ul class="details-list">
+                        <li v-for="(film, index) in films" :key="index" class="film-option">
+                            <label class="selection-option">
+                                <input type="checkbox" v-model="selectedFilms" :value="index">
+                                <span class="selection-text">
+                                    <strong>{{ filmTitle(film, index) }}</strong>
+                                    <span>{{ filmDescription(film) }}</span>
+                                </span>
+                            </label>
+                            <button v-if="filmMatchesBook(film)" type="button" class="mask-button"
+                                @click="toggleFilmTitle(index)"
+                                :aria-label="(maskedFilms.includes(index) ? 'Вернуть название: ' : 'Скрыть название: ') + (film.rusname || film.name) + (film.year ? ', ' + film.year : '')">
+                                {{ maskedFilms.includes(index) ? 'Вернуть название' : 'Скрыть название' }}
+                            </button>
+                        </li>
+                    </ul>
+                </section>
+
+                <section class="details-section" v-if="similarsLoading || similarsError || similars.length">
+                    <h3>Похожие произведения <span v-if="!similarsLoading && !similarsError" class="selection-count">{{ selectedSimilars.length }} / 3</span></h3>
+                    <p v-if="similarsLoading" class="section-message">Загрузка похожих произведений...</p>
+                    <p v-else-if="similarsError" class="section-message error" role="status">Не удалось загрузить похожие произведения.</p>
+                    <ul v-else class="details-list similar-list">
+                        <li v-for="(similar, index) in similars" :key="index">
+                            <label class="selection-option">
+                                <input type="checkbox" v-model="selectedSimilars" :value="index"
+                                    :disabled="selectedSimilars.length >= 3 && !selectedSimilars.includes(index)">
+                                <span class="selection-text">{{ similar.title }}</span>
+                            </label>
+                        </li>
+                    </ul>
+                </section>
+            </article>
+        </main>
+    </div>
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            components: {
+                'header-component': Header
+            },
+            data() {
+                return {
+                    workId: '',
+                    searchedId: '',
+                    work: null,
+                    similars: [],
+                    selectedFilms: [],
+                    maskedFilms: [],
+                    selectedSimilars: [],
+                    loading: false,
+                    similarsLoading: false,
+                    similarsError: false,
+                    error: '',
+                    invalidId: false,
+                    coverIndex: 0,
+                    coverFailed: false,
+                    copying: false,
+                    copyMessage: '',
+                    copyError: false,
+                    requestController: null
+                };
+            },
+            computed: {
+                authors() {
+                    return Array.isArray(this.work?.authors)
+                        ? this.work.authors.filter(author => author && author.name).map(author => author.name).join(', ')
+                        : '';
+                },
+                covers() {
+                    return this.work ? getFantlabCovers(this.work) : [];
+                },
+                coverUrl() {
+                    return this.covers[this.coverIndex] || '';
+                },
+                classifications() {
+                    const groups = this.work?.classificatory?.genre_group;
+                    if (!Array.isArray(groups)) {
+                        return [];
+                    }
+                    return groups.filter(group => group && group.label && Array.isArray(group.genre))
+                        .map(group => ({
+                            label: group.label,
+                            values: group.genre.filter(genre => genre && genre.label).map(genre => genre.label).join(', ')
+                        })).filter(group => group.values);
+                },
+                films() {
+                    const films = this.work?.films?.screen_version;
+                    return Array.isArray(films)
+                        ? films.filter(film => film && Number(film.type) !== 50 && (film.rusname || film.name))
+                        : [];
+                }
+            },
+            methods: {
+                async search() {
+                    if (this.requestController) {
+                        this.requestController.abort();
+                    }
+                    this.work = null;
+                    this.similars = [];
+                    this.selectedFilms = [];
+                    this.maskedFilms = [];
+                    this.selectedSimilars = [];
+                    this.error = '';
+                    this.invalidId = false;
+                    this.coverIndex = 0;
+                    this.coverFailed = false;
+                    this.copying = false;
+                    this.copyMessage = '';
+                    this.copyError = false;
+                    this.loading = false;
+                    this.similarsLoading = false;
+                    this.similarsError = false;
+
+                    if (!/^\d+$/.test(this.workId) || !/[1-9]/.test(this.workId)) {
+                        this.invalidId = true;
+                        this.error = 'Введите положительный числовой ID произведения.';
+                        return;
+                    }
+
+                    const controller = new AbortController();
+                    this.requestController = controller;
+                    this.searchedId = this.workId;
+                    this.loading = true;
+                    this.similarsLoading = true;
+
+                    getFantlabSimilars(this.searchedId, controller.signal)
+                        .then(data => {
+                            if (!controller.signal.aborted) {
+                                this.similars = data.filter(item => item && item.title);
+                                this.selectedSimilars = this.similars.slice(0, 3).map((similar, index) => index);
+                            }
+                        })
+                        .catch(() => {
+                            if (!controller.signal.aborted) {
+                                this.similarsError = true;
+                            }
+                        })
+                        .finally(() => {
+                            if (!controller.signal.aborted) {
+                                this.similarsLoading = false;
+                            }
+                        });
+
+                    try {
+                        const work = await getFantlabWork(this.searchedId, controller.signal);
+                        if (!controller.signal.aborted) {
+                            this.work = work;
+                            this.selectedFilms = this.films.map((film, index) => index);
+                        }
+                    } catch (error) {
+                        if (!controller.signal.aborted) {
+                            this.error = 'Книга не найдена или сервис Фантлаб недоступен. Проверьте ID и попробуйте ещё раз.';
+                        }
+                    } finally {
+                        if (!controller.signal.aborted) {
+                            this.loading = false;
+                        }
+                    }
+                },
+                filmDescription(film) {
+                    return [film.year, film.country, film.director ? 'реж. ' + film.director : '']
+                        .filter(Boolean).join(', ');
+                },
+                nextCover() {
+                    if (this.covers.length > 1) {
+                        this.coverIndex = (this.coverIndex + 1) % this.covers.length;
+                        this.coverFailed = false;
+                        this.copyMessage = '';
+                    }
+                },
+                filmMatchesBook(film) {
+                    const pattern = getFantlabTitlePattern(this.work.work_name);
+                    return pattern && pattern.test(film.rusname || film.name);
+                },
+                filmTitle(film, index) {
+                    const title = film.rusname || film.name;
+                    const pattern = getFantlabTitlePattern(this.work.work_name);
+                    return this.maskedFilms.includes(index) && pattern ? title.replace(pattern, maskFantlabTitle) : title;
+                },
+                toggleFilmTitle(index) {
+                    if (this.maskedFilms.includes(index)) {
+                        this.maskedFilms = this.maskedFilms.filter(maskedIndex => maskedIndex !== index);
+                    } else {
+                        this.maskedFilms.push(index);
+                    }
+                    this.copyMessage = '';
+                },
+                async copyData() {
+                    const work = this.work;
+                    const films = this.films.map((film, index) => ({ ...film, rusname: this.filmTitle(film, index) }))
+                        .filter((film, index) => this.selectedFilms.includes(index));
+                    const similars = this.similars.filter((similar, index) => this.selectedSimilars.includes(index));
+                    const record = createFantlabRecord(work, this.searchedId, this.coverUrl, this.authors, films, similars);
+                    this.copying = true;
+                    this.copyMessage = '';
+
+                    try {
+                        await navigator.clipboard.writeText(JSON.stringify(record, null, 4));
+                        if (this.work === work) {
+                            this.copyError = false;
+                            this.copyMessage = 'Данные скопированы.';
+                        }
+                    } catch (error) {
+                        if (this.work === work) {
+                            this.copyError = true;
+                            this.copyMessage = 'Не удалось скопировать данные.';
+                        }
+                    } finally {
+                        if (this.work === work) {
+                            this.copying = false;
+                        }
+                    }
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+
+</html>

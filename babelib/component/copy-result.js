@@ -1,8 +1,11 @@
 const CopyResult = {
     template: `
-        <div class="share-wrapper" style="text-align: center;" v-show="!canInput">
-            <button @click="copyResult()">Скопировать результат</button>
-            <chart-component :charts="charts"> </chart-component>
+        <div class="share-wrapper" v-show="!canInput">
+            <div class="result-card">
+                <button type="button" @click="copyResult()">Скопировать результат</button>
+                <div class="result-heading">Статистика</div>
+                <chart-component :charts="charts"> </chart-component>
+            </div>
         </div>
     `,
     components: {

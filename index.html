@@ -1,16 +1,133 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nilant DEV</title>
-    <meta name="google-site-verification" content="dpBr_XLcSNBLWcHKkBnTEy7D9GQMHsa_8kzDBre2z9I" />
+    <title>Nilant DEV — домашняя страница</title>
+    <meta name="google-site-verification" content="dpBr_XLcSNBLWcHKkBnTEy7D9GQMHsa_8kzDBre2z9I">
+    <style>
+        body {
+            margin: 0;
+            padding: 24px 12px;
+            color: #161616;
+            background-color: #071b38;
+            background-image: radial-gradient(#5576a3 1px, transparent 1px);
+            background-size: 18px 18px;
+            font-family: "Times New Roman", Times, serif;
+        }
+
+        main {
+            box-sizing: border-box;
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 18px 24px;
+            background: #fffef0;
+            border: 5px ridge #d2c28b;
+            box-shadow: 0 0 0 4px #172b4b;
+        }
+
+        header {
+            text-align: center;
+        }
+
+        h1 {
+            margin: 8px 0;
+            color: #b00078;
+            font-size: clamp(2rem, 8vw, 3.2rem);
+            text-shadow: 2px 2px #ffd700;
+        }
+
+        .welcome {
+            color: #073f9b;
+            font-size: 1.15rem;
+        }
+
+        hr {
+            height: 4px;
+            border: 0;
+            background: linear-gradient(90deg, #f00, #ff0, #0a0, #00f, #a0a);
+        }
+
+        h2 {
+            color: #07521d;
+            text-align: center;
+        }
+
+        .project {
+            margin: 12px 0;
+            padding: 12px;
+            background: #fff;
+            border: 3px ridge #c9c9c9;
+        }
+
+        .project a {
+            color: #00e;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .project a:visited {
+            color: #609;
+        }
+
+        .project p {
+            margin: 5px 0 0;
+        }
+
+        footer {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 5px 9px;
+            color: #fff;
+            background: #173c79;
+            border: 2px outset #b8c5dc;
+            font: bold 12px Arial, sans-serif;
+            letter-spacing: 1px;
+        }
+
+        @media (max-width: 480px) {
+            main {
+                padding: 14px;
+            }
+        }
+    </style>
 </head>
 <body>
-    <div>
-        <div><a href="babelib/new.html">Вавиленская библиотека</a> <span>Угадай книгу по цитатам</span></div>
-        <div><a href="currency/index.html#/archive">Банкноты и монеты</a> <span>Валюта стран мира</span></div>
-        <div><a href="lywoly/index.html">Песни, слова, буквы</a> <span>Угадай песню по словам, закрыв все буквы</span></div>
-    </div>
+    <main>
+        <header>
+            <p class="welcome">✦ Добро пожаловать на мою страничку! ✦</p>
+            <h1>Nilant DEV</h1>
+            <p>Маленький уголок большого Интернета</p>
+        </header>
+
+        <hr>
+
+        <section aria-labelledby="projects-heading">
+            <h2 id="projects-heading">Мои проекты</h2>
+            <div class="project">
+                📚 <a href="babelib/index.html">Вавиленская библиотека</a>
+                <p>Угадай книгу по цитатам</p>
+            </div>
+            <div class="project">
+                🪙 <a href="currency/index.html#/archive">Банкноты и монеты</a>
+                <p>Квиз по валютам стран мира</p>
+            </div>
+            <div class="project">
+                🎵 <a href="lywoly/index.html">Песни, слова, буквы</a>
+                <p>Угадай песню по словам, закрыв все буквы</p>
+            </div>
+        </section>
+
+        <hr>
+
+        <footer>
+            <span class="badge">BEST VIEWED ON THE WEB</span>
+            <p>Спасибо, что заглянули! ★</p>
+        </footer>
+    </main>
 </body>
 </html>

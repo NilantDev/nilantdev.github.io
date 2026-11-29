@@ -2,10 +2,98 @@
 <html lang="en">
 
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=480">
+    <title>Вавиленская библиотеки</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="js/task/book.js"></script>
+    <script src="js/task/cardData.js"></script>
+    <link rel="stylesheet" href="css/card.css">
+    <script src="js/custom/date.js"></script>
+    <script src="js/custom/const.js"></script>
+    <script src="js/custom/stat.js"></script>
+    <script src="js/custom/localStorage.js"></script>
+
+    <script src="component/header.js"></script>
+    <script src="component/chart.js"></script>
+    <script src="component/copy-result.js"></script>
+
+    <script src="js/custom/update.js"></script>
 </head>
 
-<body style="display: flex; margin: auto;">
-    <h1>Reconstruction</h1>
+<body>
+    <div id="app">
+        <div style="margin: auto;"><span id="update-message"></span></div>
+        <header-component></header-component>
+        <div class="page-wrapper quotes">
+            <div v-for="(data, index) in cards" class="card quote" :id="data.code"
+                :class="{active : data.zIndex == 10, blocked: data.blocked, alternative: data.alternative}"
+                :style="{'margin-left': getCardMarginLeft(index), 'z-index': data.zIndex}"
+                @click="selectCard(index, $event)">
+                <div class="info-wrapper">
+                    <div v-for="(item, code) in headerData" :class="code">
+                        <span class="attribute" v-text="item.label"></span>
+                        <span class="value" v-text="code == 'isbn' ? isbn : task[code]" :title="task[code]"
+                            v-show="item.canShow"></span>
+                    </div>
+                </div>
+                <div class="title-wrapper">
+                    <h2 class="card-title" v-text="data.title"></h2>
+                </div>
+
+                <p v-if="isQuote(data.code)" class="text" v-html="task[data.code]"></p>
+
+                <div v-if="data.code == 'classifier'">
+                    <table class="class-table">
+                        <tr v-for="(class_value, class_code) in task.classificatory" :id="class_code"
+                            v-show="class_code !== 'genre_code'">
+                            <td class="class-title" v-text="classifierData[class_code]"></td>
+                            <td class="class-value" v-text="class_value"></td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div v-if="data.code == 'similars_films'">
+                    <h3>Похожие произведения:</h3>
+                    <ul id="similars">
+                        <li v-for="similar in task.similars" v-text="similar"></li>
+                    </ul>
+                    <h3>Экранизации:</h3>
+                    <ul id="films">
+                        <li v-for="film in task.films" v-text="film"></li>
+                    </ul>
+                </div>
+
+                <span class="stamp result" :class="stampClass" v-if="data.showStamp" v-text="stampText"></span>
+
+                <div class="sup" v-if="data.sup"><sup><span class="alt-card-label" v-text="data.sup"></span></sup></div>
+                <div class="colontitile-wrapper"><span class="left" v-text="data.colontitle"></span><span class="right"
+                        v-text="data.colontitle"></span></div>
+            </div>
+            <div class="attempt-wrapper" v-show="canInput">
+                <div class="attempt-list">
+                    <div class="attempt-heading">Попытки <span>№ 01–06</span></div>
+                    <ol>
+                        <li v-for="attempt in attempts" v-text="attempt"></li>
+                    </ol>
+                </div>
+                <div class='search-wrapper'>
+                    <label for="myInput">Поиск по каталогу</label>
+                    <input type="text" id="myInput" v-model="searchLine"
+                        placeholder="Начните вводить автора или книгу..." data-book-id="">
+                    <button type="button" @click="checkBook()" v-text="getInputText()"></button>
+                    <ul id="myUL" v-show="searchLine">
+                        <li v-for="data in list" :value="data.id" v-show="showSearchOption(data)"
+                            v-text="getSearchOptionLabel(data)" @click="fillSearchInput(data)"></li>
+                    </ul>
+                </div>
+            </div>
+
+            <copy-result-component :can-input="canInput" :isbn="isbn" :task-id="this.task.weekNumber" :charts="charts">
+            </copy-result-component>
+        </div>
+    </div>
+    <script src="js/app.js"></script>
 </body>
 
 </html>
